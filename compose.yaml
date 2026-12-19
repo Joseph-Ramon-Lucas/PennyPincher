@@ -1,0 +1,58 @@
+services:
+  db:
+    image: postgres:18
+    restart: always
+    user: postgres
+    secrets:
+      - db-password
+    volumes:
+      - pennypincher-postgres-data:/var/lib/postgresql/
+      - ./PennyPincher.API/PennyPincher/Scripts/pennypincherdb.sql:/docker-entrypoint-initdb.d/pennypincherdb.sql:ro
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./PennyPincher.API/PennyPincher
+      dockerfile: Dockerfile
+      target: final
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets:
+      - db-conn-str
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=penny_pincher_db;Username=postgres;Passfile=/run/secrets/db-conn-str
+      ASPNETCORE_URLS: https://+:8080;http://+:8081
+      ASPNETCORE_HTTPS_PORT: 7181
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/pennypincher-api.pfx
+      ASPNETCORE_Kestrel__Certificates__Default__Password: ${API_CERT_PASSWORD}
+    ports:
+      - "7181:8080"
+    volumes:
+      - ~/.aspnet/https:/https:ro
+
+  angular-dev:
+    build:
+      context: ./PennyPincherUI
+      dockerfile: Dockerfile
+    ports:
+      - "4200:4200"
+    command: ng serve --host 0.0.0.0 --poll=1000
+
+volumes:
+  pennypincher-postgres-data:
+
+secrets:
+  db-password:
+    file: ./PennyPincher.API/PennyPincher/Scripts/pennypincherdb-docker/dbpassword.conf
+  db-conn-str:
+    file: ./PennyPincher.API/PennyPincher/dbConnectionString.secret.conf
