@@ -9,25 +9,25 @@ Before starting, make sure to set up the DB docker container located in `/PennyP
 - Open the `dbConnectionString.secret.conf` file and enter your password for the psql db in the following format:
     - ```hostname:port:database:username:password```
     - For example: `db:5432:penny_pincher_db:postgres:YOUR_PASSWORD_HERE`
-- Add this file to docker secrets: 
-    - ```docker create secret db-conn-str ./dbConnectionString.secret.conf```
+- This file is the PostgreSQL passfile only; it does not contain the TLS certificate password.
+- Compose mounts this file as `/run/secrets/db-conn-str` using the `db-conn-str` entry in `compose.yaml`; do not create a separate Docker Swarm secret.
 
   
-## 2. Create dev TLS certificate HTTPS on the API
+## 2. Create an HTTPS dev TLS certificate for the API
 1. Create a local directory to store the cert (using BASH or similar POSIX shell)
     - `mkdir -p "$HOME/.aspnet/https"`
 2. Create TLS dev-cert
     - create a password for the cert
     - `dotnet dev-certs https -ep "$HOME/.aspnet/https/pennypincher-api.pfx" -p "YOUR_PASSWORD_HERE"`
 3. Add your password to an .env file:
-    - Ensure a `.env` file is created:
-        - `touch .env`
-    - Open the `.env` file and enter your password for the TLS dev-cert in the following format:
-        - `API_CERT_PASSWORD=YOUR_PASSWORD_HERE`
+    - Ensure `.env` is created at `PennyPincher.API/PennyPincher/.env`:
+        - From the repository root, run `touch PennyPincher.API/PennyPincher/.env`
+    - Add your TLS certificate password using the ASP.NET Core configuration key:
+        - `ASPNETCORE_Kestrel__Certificates__Default__Password=YOUR_PASSWORD_HERE`
 
 
 ## 3. Build and run Dev API   
-- When you're ready, start your application by running: 
+- From the repository root, start your application by running:
 ```docker compose watch```
 
 Your application will be available at http://localhost:7181/.
