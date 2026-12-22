@@ -7,7 +7,7 @@ services:
       - db-password
     volumes:
       - pennypincher-postgres-data:/var/lib/postgresql/
-      - ./PennyPincher.API/PennyPincher/Scripts/pennypincherdb.sql:/docker-entrypoint-initdb.d/pennypincherdb.sql:ro
+      - ./PennyPincher.DB/pennypincherdb.sql:/docker-entrypoint-initdb.d/pennypincherdb.sql:ro
     environment:
       POSTGRES_PASSWORD_FILE: /run/secrets/db-password
     ports:
