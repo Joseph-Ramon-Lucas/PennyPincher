@@ -1,0 +1,74 @@
+services:
+  db:
+    image: postgres:18
+    restart: always
+    user: postgres
+    secrets:
+      - db-password
+    volumes:
+      - pennypincher-postgres-data:/var/lib/postgresql/
+      - ./PennyPincher.DB/pennypincherdb.sql:/docker-entrypoint-initdb.d/pennypincherdb.sql:ro
+    environment:
+      POSTGRES_PASSWORD_FILE: /run/secrets/db-password
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: ./PennyPincher.API/PennyPincher
+      dockerfile: Dockerfile
+      target: final
+    env_file:
+      - ./PennyPincher.API/PennyPincher/.env
+    depends_on:
+      db:
+        condition: service_healthy
+    secrets:
+      - db-conn-str
+    environment:
+      ASPNETCORE_ENVIRONMENT: Development
+      ConnectionStrings__DefaultConnection: Host=db;Port=5432;Database=penny_pincher_db;Username=postgres;Passfile=/run/secrets/db-conn-str
+      ASPNETCORE_URLS: https://+:8080;http://+:8081
+      ASPNETCORE_HTTPS_PORT: 7181
+      ASPNETCORE_Kestrel__Certificates__Default__Path: /https/pennypincher-api.pfx
+    ports:
+      - "7181:8080"
+    volumes:
+      - ~/.aspnet/https:/https:ro
+
+  web:
+    build:
+      context: ./PennyPincher.UI
+      dockerfile: Dockerfile.dev
+    ports:
+      - "5173:5173"
+    environment:
+      - NODE_ENV=development
+    develop:
+      watch:
+        - action: sync
+          path: ./PennyPincher.UI/src
+          target: /app/src
+          ignore:
+            - ./PennyPincher.UI/node_modules/
+        - action: rebuild
+          path: ./PennyPincher.UI/package.json
+          target: /app/package.json
+        - action: rebuild
+          path: ./PennyPincher.UI/vite.config.ts
+          target: /app/vite.config.ts
+    command: npm run dev -- --host 0.0.0.0
+
+volumes:
+  pennypincher-postgres-data:
+
+secrets:
+  db-password:
+    file: ./PennyPincher.API/PennyPincher/Scripts/pennypincherdb-docker/dbpassword.conf
+  db-conn-str:
+    file: ./PennyPincher.API/PennyPincher/dbConnectionString.secret.conf
